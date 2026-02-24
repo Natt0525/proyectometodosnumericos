@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análisis de Errores · IMC · Métodos Numéricos</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --ink: #0d1b2a;
+            --ink-soft: #2e4057;
+            --ink-muted: #5a6d82;
+            --blue: #2563eb;
+            --blue-light: #dbeafe;
+            --surface: rgba(255,255,255,0.72);
+            --surface-raised: rgba(255,255,255,0.88);
+            --border: rgba(37,99,235,0.13);
+            --shadow: 0 4px 32px rgba(13,27,42,0.08);
+        }
+
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: #e8eef7;
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+            color: var(--ink);
+            line-height: 1.6;
+        }
+
+        /* ── Geometric SVG background ── */
+        .geo-bg {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .geo-bg svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ── Floating geometric shapes (CSS) ── */
+        .shapes {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .shape {
+            position: absolute;
+            opacity: 0.09;
+        }
+
+        .shape-1 {
+            top: 5%;
+            right: 8%;
+            width: 260px;
+            height: 260px;
+            border: 2px solid #2563eb;
+            border-radius: 50%;
+            animation: float1 18s ease-in-out infinite;
+        }
+        .shape-2 {
+            top: 15%;
+            right: 14%;
+            width: 130px;
+            height: 130px;
+            border: 2px solid #2563eb;
+            border-radius: 50%;
+            animation: float1 18s ease-in-out infinite reverse;
+        }
+        .shape-3 {
+            bottom: 12%;
+            left: 4%;
+            width: 200px;
+            height: 200px;
+            border: 2px solid #2563eb;
+            transform: rotate(30deg);
+            animation: float2 22s ease-in-out infinite;
+        }
+        .shape-4 {
+            top: 40%;
+            left: -60px;
+            width: 320px;
+            height: 320px;
+            border: 2px solid #2563eb;
+            border-radius: 50%;
+            opacity: 0.05;
+            animation: float2 28s ease-in-out infinite reverse;
+        }
+        .shape-5 {
+            bottom: 5%;
+            right: 10%;
+            width: 180px;
+            height: 180px;
+            border: 2px solid #2563eb;
+            transform: rotate(15deg);
+            animation: float1 20s ease-in-out infinite;
+        }
+        .shape-6 {
+            top: 70%;
+            right: 30%;
+            width: 80px;
+            height: 80px;
+            background: #2563eb;
+            border-radius: 50%;
+            opacity: 0.04;
+            animation: float3 14s ease-in-out infinite;
+        }
+        .shape-7 {
+            top: 28%;
+            left: 22%;
+            width: 50px;
+            height: 50px;
+            border: 2px solid #2563eb;
+            transform: rotate(45deg);
+            animation: float3 16s ease-in-out infinite reverse;
+        }
+        .shape-dot {
+            width: 8px;
+            height: 8px;
+            background: #2563eb;
+            border-radius: 50%;
+            opacity: 0.18;
+        }
+        .dot1 { top: 20%; left: 38%; animation: float3 10s ease-in-out infinite; }
+        .dot2 { top: 55%; right: 18%; animation: float1 12s ease-in-out infinite reverse; }
+        .dot3 { bottom: 30%; left: 45%; animation: float2 9s ease-in-out infinite; }
+
+        @keyframes float1 {
+            0%,100% { transform: translate(0,0) rotate(0deg); }
+            33% { transform: translate(12px,-18px) rotate(5deg); }
+            66% { transform: translate(-8px,10px) rotate(-3deg); }
+        }
+        @keyframes float2 {
+            0%,100% { transform: translate(0,0) rotate(30deg); }
+            50% { transform: translate(-14px,20px) rotate(38deg); }
+        }
+        @keyframes float3 {
+            0%,100% { transform: translate(0,0); }
+            50% { transform: translate(10px,-12px); }
+        }
+
+        /* ── Layout ── */
+        .page {
+            position: relative;
+            z-index: 1;
+            max-width: 1060px;
+            margin: 0 auto;
+            padding: 4rem 2rem 5rem;
+        }
+
+        /* ── Header ── */
+        .header {
+            margin-bottom: 3.5rem;
+        }
+
+        .eyebrow {
+            font-family: 'DM Sans', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 500;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+            color: var(--blue);
+            margin-bottom: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+        }
+        .eyebrow::before {
+            content: '';
+            display: inline-block;
+            width: 28px;
+            height: 2px;
+            background: var(--blue);
+            border-radius: 2px;
+        }
+
+        h1 {
+            font-family: 'DM Serif Display', serif;
+            font-size: clamp(2.2rem, 5vw, 3.4rem);
+            font-weight: 400;
+            color: var(--ink);
+            line-height: 1.15;
+            margin-bottom: 1rem;
+            letter-spacing: -0.01em;
+        }
+
+        .header-desc {
+            font-size: 1.05rem;
+            color: var(--ink-muted);
+            font-weight: 300;
+            max-width: 600px;
+            border-top: 1px solid var(--border);
+            padding-top: 1rem;
+            margin-top: 1rem;
+        }
+
+        /* ── Sections ── */
+        .section { margin-bottom: 2.8rem; }
+
+        h2 {
+            font-family: 'DM Serif Display', serif;
+            font-size: 1.55rem;
+            font-weight: 400;
+            color: var(--ink);
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 0.85rem;
+            font-weight: 500;
+            letter-spacing: 0.10em;
+            text-transform: uppercase;
+            color: var(--blue);
+            margin-bottom: 0.8rem;
+        }
+
+        .info-card h3 {
+            font-size: 0.92rem;
+            letter-spacing: 0.04em;
+            text-transform: none;
+        }
+
+        p {
+            color: var(--ink-soft);
+            font-size: 1rem;
+            font-weight: 300;
+            margin-bottom: 0.7rem;
+        }
+
+        /* ── Cards grid ── */
+        .card-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.2rem;
+            margin: 1.5rem 0;
+        }
+
+        @media (max-width: 600px) { .card-grid { grid-template-columns: 1fr; } }
+
+        .info-card {
+            background: var(--surface-raised);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.8);
+            border-radius: 1.4rem;
+            padding: 1.4rem 1.6rem;
+            box-shadow: var(--shadow);
+        }
+
+        .info-card h3 { margin-bottom: 0.6rem; }
+        .info-card p { margin: 0; font-size: 0.95rem; }
+
+        .tag {
+            display: inline-block;
+            background: var(--blue-light);
+            color: #1d4ed8;
+            font-size: 0.78rem;
+            font-weight: 500;
+            letter-spacing: 0.05em;
+            padding: 0.2rem 0.8rem;
+            border-radius: 40px;
+            margin-top: 0.6rem;
+        }
+
+        /* ── Formula pill ── */
+        .formula-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.8rem;
+            background: var(--surface-raised);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            padding: 0.7rem 1.8rem;
+            font-family: 'DM Serif Display', serif;
+            font-size: 1.35rem;
+            color: var(--ink);
+            box-shadow: var(--shadow);
+            margin: 0.8rem 0 1.4rem;
+        }
+
+        /* ── Definition list ── */
+        .def-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            margin: 0.8rem 0;
+        }
+        .def-item {
+            display: flex;
+            align-items: baseline;
+            gap: 0.8rem;
+            font-size: 0.97rem;
+            color: var(--ink-soft);
+            font-weight: 300;
+        }
+        .def-bullet {
+            flex-shrink: 0;
+            width: 6px;
+            height: 6px;
+            background: var(--blue);
+            border-radius: 50%;
+            margin-top: 8px;
+        }
+
+        /* ── Table ── */
+        .table-wrap {
+            background: var(--surface-raised);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.8);
+            border-radius: 1.6rem;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        thead tr {
+            background: var(--ink);
+        }
+
+        th {
+            color: #e2eaf4;
+            font-weight: 400;
+            letter-spacing: 0.06em;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            padding: 1rem 0.8rem;
+            text-align: center;
+            border-bottom: 2px solid var(--blue);
+        }
+
+        td {
+            padding: 0.8rem 0.8rem;
+            text-align: center;
+            border-bottom: 1px solid #e8eef7;
+            color: var(--ink-soft);
+            font-weight: 300;
+            background: transparent;
+        }
+
+        tr:last-child td { border-bottom: none; }
+
+        tbody tr:hover td {
+            background: rgba(37,99,235,0.04);
+            transition: background 0.18s;
+        }
+
+        /* ── Chart ── */
+        .chart-wrap {
+            background: var(--surface-raised);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.8);
+            border-radius: 1.6rem;
+            padding: 2rem;
+            box-shadow: var(--shadow);
+        }
+
+        .chart-note {
+            font-size: 0.88rem;
+            color: var(--ink-muted);
+            font-weight: 300;
+            font-style: italic;
+            margin-bottom: 1.2rem;
+            padding-left: 0.2rem;
+        }
+
+        canvas { max-height: 460px; width: 100% !important; }
+
+        /* ── Divider ── */
+        .divider {
+            height: 1px;
+            background: linear-gradient(to right, transparent, rgba(37,99,235,0.25), transparent);
+            margin: 2.5rem 0;
+        }
+
+        /* ── Footer ── */
+        footer {
+            text-align: right;
+            font-size: 0.82rem;
+            color: var(--ink-muted);
+            font-weight: 300;
+            letter-spacing: 0.04em;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Geometric shapes -->
+<div class="shapes">
+    <div class="shape shape-1"></div>
+    <div class="shape shape-2"></div>
+    <div class="shape shape-3"></div>
+    <div class="shape shape-4"></div>
+    <div class="shape shape-5"></div>
+    <div class="shape shape-6"></div>
+    <div class="shape shape-7"></div>
+    <div class="shape shape-dot dot1"></div>
+    <div class="shape shape-dot dot2"></div>
+    <div class="shape shape-dot dot3"></div>
+</div>
+
+<div class="page">
+
+    <!-- Header -->
+    <header class="header">
+        <div class="eyebrow">Métodos Numéricos</div>
+        <h1>Análisis experimental<br>de errores · IMC</h1>
+        <p class="header-desc">Propagación de incertidumbre en mediciones físicas · 15 estudiantes de la asignatura.</p>
+    </header>
+
+    <!-- Contexto -->
+    <section class="section">
+        <h2>Contexto del estudio</h2>
+        <p>Con 15 estudiantes de la asignatura se analizó cómo los errores de medición (balanza doméstica / cinta métrica) alteran el cálculo del Índice de Masa Corporal. El IMC, al depender de <strong>peso</strong> y <strong>altura</strong>, es un modelo simple pero poderoso para estudiar la propagación del error.</p>
+
+        <div class="card-grid">
+            <div class="info-card">
+                <h3>📏 Valor real · referencia</h3>
+                <p>Peso: balanza digital calibrada ±0.1 kg<br>Altura: tallímetro fijo ±0.005 m</p>
+                <span class="tag">Promedio de 2 mediciones</span>
+            </div>
+            <div class="info-card">
+                <h3>⚖️ Valor medido · experimental</h3>
+                <p>Peso: balanza doméstica ±0.3 kg<br>Altura: cinta métrica manual ±0.01 m</p>
+                <span class="tag">Medición única</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Fórmulas -->
+    <section class="section">
+        <h2>Fórmula y definiciones</h2>
+        <div style="text-align:center; margin: 0.8rem 0 1.4rem;">
+            <div class="formula-pill">IMC = peso / altura² &nbsp;(kg/m²)</div>
+        </div>
+
+        <div class="def-list">
+            <div class="def-item"><span class="def-bullet"></span><span><strong>Error absoluto</strong> = |IMC<sub>real</sub> – IMC<sub>medido</sub>|</span></div>
+            <div class="def-item"><span class="def-bullet"></span><span><strong>Error relativo</strong> = Error absoluto / IMC<sub>real</sub></span></div>
+            <div class="def-item"><span class="def-bullet"></span><span><strong>Error porcentual</strong> = Error relativo × 100%</span></div>
+        </div>
+    </section>
+
+    <!-- Tabla -->
+    <section class="section">
+        <h2>Tabla de resultados</h2>
+        <div class="table-wrap">
+            <table id="tabla">
+                <thead>
+                    <tr>
+                        <th>Estudiante</th>
+                        <th>IMC real</th>
+                        <th>IMC medido</th>
+                        <th>Error absoluto</th>
+                        <th>Error relativo</th>
+                        <th>Error %</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Gráfica -->
+    <section class="section">
+        <h2>Gráfica · real vs medido</h2>
+        <div class="chart-wrap">
+            <p class="chart-note">✦ La línea roja representa el escenario ideal (y = x). La distancia vertical de cada punto a la línea revela la magnitud del error experimental.</p>
+            <canvas id="grafica"></canvas>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+    <footer>Estudio de campo · Laboratorio de Métodos Numéricos · Datos anonimizados</footer>
+</div>
+
+<script>
+(function() {
+    const imcReal    = [22.49, 24.80, 27.10, 19.30, 30.20, 21.50, 25.80, 23.40, 28.90, 26.00, 20.70, 31.20, 18.90, 29.40, 24.10];
+    const imcMedido  = [22.60, 24.75, 27.50, 19.28, 29.90, 21.52, 26.90, 23.38, 28.88, 26.70, 20.69, 30.10, 18.91, 30.80, 24.12];
+
+    const tbody = document.querySelector('#tabla tbody');
+    const puntos = [];
+
+    for (let i = 0; i < imcReal.length; i++) {
+        const real    = imcReal[i];
+        const medido  = imcMedido[i];
+        const errAbs  = Math.abs(real - medido);
+        const errRel  = errAbs / real;
+        const errPor  = errRel * 100;
+        puntos.push({ x: real, y: medido });
+
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${i + 1}</td>
+            <td>${real.toFixed(2)}</td>
+            <td>${medido.toFixed(2)}</td>
+            <td>${errAbs.toFixed(4)}</td>
+            <td>${errRel.toFixed(6)}</td>
+            <td>${errPor.toFixed(3)}%</td>
+        `;
+        tbody.appendChild(row);
+    }
+
+    new Chart(document.getElementById('grafica'), {
+        type: 'scatter',
+        data: {
+            datasets: [
+                {
+                    label: 'IMC medido (experimental)',
+                    data: puntos,
+                    backgroundColor: 'rgba(37,99,235,0.75)',
+                    pointRadius: 7,
+                    pointHoverRadius: 10,
+                    borderColor: '#1e3a8a',
+                    borderWidth: 1.5,
+                },
+                {
+                    label: 'Línea ideal y = x',
+                    type: 'line',
+                    data: [{ x: 18, y: 18 }, { x: 32, y: 32 }],
+                    borderColor: '#ef4444',
+                    borderWidth: 2,
+                    borderDash: [6, 5],
+                    fill: false,
+                    pointRadius: 0,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    labels: {
+                        font: { family: 'DM Sans', size: 12, weight: '300' },
+                        boxWidth: 14,
+                        padding: 18,
+                        color: '#2e4057'
+                    }
+                },
+                tooltip: {
+                    backgroundColor: '#0d1b2a',
+                    titleColor: '#dbeafe',
+                    bodyColor: '#94a3b8',
+                    cornerRadius: 10,
+                    padding: 10,
+                    titleFont: { family: 'DM Serif Display', size: 13 },
+                    bodyFont: { family: 'DM Sans', size: 12 }
+                }
+            },
+            scales: {
+                x: {
+                    title: { display: true, text: 'IMC real (kg/m²)', font: { weight: '400', size: 12, family: 'DM Sans' }, color: '#5a6d82' },
+                    grid: { color: 'rgba(37,99,235,0.06)' },
+                    ticks: { color: '#5a6d82', font: { family: 'DM Sans', size: 11 } },
+                    min: 18, max: 32
+                },
+                y: {
+                    title: { display: true, text: 'IMC medido (kg/m²)', font: { weight: '400', size: 12, family: 'DM Sans' }, color: '#5a6d82' },
+                    grid: { color: 'rgba(37,99,235,0.06)' },
+                    ticks: { color: '#5a6d82', font: { family: 'DM Sans', size: 11 } },
+                    min: 18, max: 32
+                }
+            }
+        }
+    });
+})();
+</script>
+</body>
+</html>
